@@ -1,0 +1,1258 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kroki Palet Yerleşim Editörü - Web</title>
+  <style>
+    :root {
+      --bg: #f3f7fb;
+      --panel: #ffffff;
+      --line: #d7e3f1;
+      --text: #0f172a;
+      --muted: #475569;
+      --accent: #2563eb;
+      --accent-soft: #dbeafe;
+      --danger: #dc2626;
+      --success: #0f766e;
+      --shadow: 0 10px 30px rgba(15, 23, 42, 0.08);
+      --radius: 18px;
+    }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; margin: 0; font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; color: var(--text); background: var(--bg); }
+    body { overflow: hidden; }
+    .shell { display: grid; grid-template-columns: 400px minmax(700px, 1fr) 420px; gap: 14px; height: 100vh; padding: 14px; }
+    .panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); min-height: 0; }
+    .panel-scroll { height: 100%; overflow: auto; padding: 14px; }
+    .canvas-panel { position: relative; display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+    .canvas-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 14px 16px 8px; border-bottom: 1px solid var(--line); background: linear-gradient(180deg, #ffffff 0%, #f8fbff 100%); }
+    .canvas-toolbar h1 { margin: 0; font-size: 18px; }
+    .canvas-toolbar .sub { font-size: 12px; color: var(--muted); margin-top: 4px; }
+    .actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+    button, .button-like { border: 1px solid var(--line); background: #fff; color: var(--text); border-radius: 12px; padding: 10px 12px; font-weight: 600; cursor: pointer; transition: 0.18s ease; }
+    button:hover { border-color: #9fbbe5; transform: translateY(-1px); }
+    button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+    button.danger { color: var(--danger); }
+    button.ghost { background: #f8fbff; }
+    button.small { padding: 8px 10px; font-size: 12px; border-radius: 10px; }
+    .section-title { font-size: 13px; font-weight: 800; letter-spacing: 0.04em; color: #334155; text-transform: uppercase; margin: 2px 0 10px; }
+    .stack { display: grid; gap: 12px; }
+    .card { border: 1px solid var(--line); border-radius: 16px; padding: 12px; background: #fcfdff; }
+    .form-grid { display: grid; gap: 10px; }
+    .form-row { display: grid; gap: 6px; }
+    .form-row.inline-2 { grid-template-columns: 1fr 1fr; gap: 10px; }
+    .form-row.inline-3 { grid-template-columns: repeat(3, 1fr); gap: 10px; }
+    label { font-size: 12px; color: var(--muted); font-weight: 700; }
+    input, select, textarea { width: 100%; border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; font: inherit; background: #fff; color: var(--text); }
+    input[type="checkbox"] { width: auto; accent-color: var(--accent); transform: scale(1.05); }
+    textarea { min-height: 120px; resize: vertical; white-space: pre-wrap; }
+    .readonly { background: #f8fafc; }
+    .profile-list { display: grid; gap: 8px; max-height: 220px; overflow: auto; }
+    .profile-item { padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: #fff; cursor: pointer; font-weight: 600; }
+    .profile-item.active { border-color: var(--accent); background: var(--accent-soft); color: #1d4ed8; }
+    .btn-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .btn-row-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+    .tree { display: grid; gap: 10px; }
+    .tree-area { border: 1px solid var(--line); border-radius: 14px; overflow: hidden; background: #fff; }
+    .tree-area-head { padding: 10px 12px; background: #f8fbff; font-size: 13px; font-weight: 800; border-bottom: 1px solid var(--line); }
+    .tree-blocks { display: grid; gap: 6px; padding: 10px; }
+    .tree-block { text-align: left; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); background: #fff; cursor: pointer; font-weight: 700; }
+    .tree-block small { display: block; color: var(--muted); font-weight: 600; margin-top: 2px; }
+    .tree-block.active { border-color: var(--accent); background: var(--accent-soft); color: #1d4ed8; }
+    .meta-line { font-size: 13px; color: var(--muted); }
+    .canvas-wrap { position: relative; flex: 1; min-height: 0; overflow: hidden; background: linear-gradient(180deg, #f8fbff 0%, #edf5ff 100%); }
+    svg { width: 100%; height: 100%; display: block; }
+    .hud { position: absolute; left: 14px; top: 14px; padding: 10px 14px; background: rgba(255,255,255,0.88); border: 1px solid rgba(215,227,241,0.9); border-radius: 14px; font-size: 13px; font-weight: 700; box-shadow: var(--shadow); backdrop-filter: blur(8px); }
+    .statusbar { display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; border-top: 1px solid var(--line); font-size: 12px; color: var(--muted); background: #fff; }
+    .statusbar strong { color: var(--text); }
+    .legend { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+    .legend span { display: inline-flex; align-items: center; gap: 6px; }
+    .dot { width: 10px; height: 10px; border-radius: 999px; display: inline-block; }
+    .warn { color: var(--danger); font-weight: 700; }
+    .ok { color: var(--success); font-weight: 700; }
+    .topline { display: flex; justify-content: space-between; gap: 10px; align-items: center; }
+    .toggle-line { display: flex; gap: 10px; align-items: center; font-size: 14px; font-weight: 700; color: var(--text); }
+    .muted-box { padding: 10px 12px; border-radius: 12px; background: #f8fafc; border: 1px dashed #c7d8ec; font-size: 13px; color: var(--muted); white-space: pre-wrap; }
+    .empty-note { font-size: 13px; color: var(--muted); padding: 10px 0; }
+    .footer-note { font-size: 12px; color: var(--muted); line-height: 1.5; }
+    .hidden { display: none !important; }
+    @media (max-width: 1500px) {
+      .shell { grid-template-columns: 360px minmax(520px, 1fr) 390px; }
+    }
+    @media (max-width: 1200px) {
+      body { overflow: auto; }
+      .shell { height: auto; grid-template-columns: 1fr; }
+      .panel, .canvas-panel { min-height: 600px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <section class="panel"><div class="panel-scroll stack">
+      <div>
+        <div class="section-title">Kayıtlı kroki profilleri</div>
+        <div id="profileList" class="profile-list"></div>
+      </div>
+      <div class="btn-row">
+        <button id="newProfileBtn">Yeni</button>
+        <button id="duplicateProfileBtn">Çoğalt</button>
+        <button id="deleteProfileBtn" class="danger">Sil</button>
+      </div>
+      <div class="card stack">
+        <div class="section-title">Profil geneli</div>
+        <div class="form-grid">
+          <div class="form-row">
+            <label>Profil adı</label>
+            <div id="profileNameLabel" class="muted-box">-</div>
+          </div>
+          <div class="form-row inline-2">
+            <div class="form-row">
+              <label>Palet eni (cm)</label>
+              <input id="baseW" type="number" min="1" max="500" step="1" />
+            </div>
+            <div class="form-row">
+              <label>Palet boyu (cm)</label>
+              <input id="baseH" type="number" min="1" max="500" step="1" />
+            </div>
+          </div>
+          <label class="toggle-line"><input id="showLabels" type="checkbox" /> Etiketleri göster</label>
+        </div>
+      </div>
+      <div class="card stack">
+        <div class="section-title">Alan / bloklar</div>
+        <div id="tree" class="tree"></div>
+      </div>
+      <div class="card stack">
+        <div class="section-title">Özet / hatalar</div>
+        <textarea id="summaryText" class="readonly" readonly></textarea>
+      </div>
+     
+    </div></section>
+
+    <section class="panel canvas-panel">
+      <div class="canvas-toolbar">
+        <div>
+          <h1>Kroki Palet Yerleşim Editörü</h1>
+         
+        </div>
+        <div class="actions">
+          <button id="saveBtn" class="primary">Kaydet</button>
+          <button id="saveAsBtn">Farklı Kaydet</button>
+          <button id="refreshBtn">Profilleri Yenile</button>
+          <button id="exportJsonBtn" class="ghost">JSON Dışa Aktar</button>
+          <button id="importJsonBtn" class="ghost">JSON İçe Al</button>
+          <button id="printEmptyA4Btn" class="ghost">Boş A4 Yazdır</button>
+          <input id="importJsonInput" type="file" accept="application/json" class="hidden" />
+        </div>
+      </div>
+      <div class="canvas-wrap">
+        <div id="hud" class="hud">Toplam palet: 0 · Hata: 0</div>
+        <svg id="scene" viewBox="0 0 100 100" preserveAspectRatio="xMidYMid meet" aria-label="Kroki önizleme"></svg>
+      </div>
+      <div class="statusbar">
+        <div id="statusText">Hazır</div>
+        <div class="legend">
+          <span><i class="dot" style="background:#bfdbfe;border:1px solid #2563eb"></i> Normal slot</span>
+          <span><i class="dot" style="background:#93c5fd;border:1px solid #1d4ed8"></i> Seçili blok</span>
+          <span><i class="dot" style="background:#fecaca;border:1px solid #b91c1c"></i> Hatalı slot</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel"><div class="panel-scroll stack">
+      <div class="section-title">Seçili blok ayarları</div>
+      <div class="card stack">
+        <div class="form-row">
+          <label>Alan bilgisi</label>
+          <div id="areaInfo" class="muted-box">Blok seç</div>
+        </div>
+        <div class="form-row">
+          <label>Blok teşhis</label>
+          <textarea id="blockDiag" class="readonly" readonly></textarea>
+        </div>
+        <label class="toggle-line"><input id="enabled" type="checkbox" /> Bu bloğu aktif kullan</label>
+        <div class="form-row">
+          <label>Prefix</label>
+          <div id="prefix" class="muted-box">-</div>
+        </div>
+        <div class="form-row">
+          <label>Yerleşim modu</label>
+          <select id="generatorMode"></select>
+        </div>
+        <div class="form-row">
+          <label>Palet yönü</label>
+          <select id="orientation">
+            <option value="normal">Normal</option>
+            <option value="rotated">Rotated</option>
+          </select>
+        </div>
+        <div class="form-row inline-3">
+          <div class="form-row"><label>Satır</label><input id="rows" type="number" min="0" max="500" step="1" /></div>
+          <div class="form-row"><label>Kolon</label><input id="cols" type="number" min="0" max="500" step="1" /></div>
+          <div class="form-row"><label>Adet</label><input id="count" type="number" min="0" max="5000" step="1" /></div>
+        </div>
+        <div class="form-row inline-2">
+          <div class="form-row"><label>Referans X</label><input id="referenceX" type="number" min="-10000" max="10000" step="1" /></div>
+          <div class="form-row"><label>Referans Y</label><input id="referenceY" type="number" min="-10000" max="10000" step="1" /></div>
+        </div>
+        <div class="form-row inline-2">
+          <div class="form-row"><label>Sol boşluk</label><input id="offsetLeft" type="number" min="-1000" max="1000" step="1" /></div>
+          <div class="form-row"><label>Sağ boşluk</label><input id="offsetRight" type="number" min="-1000" max="1000" step="1" /></div>
+        </div>
+        <div class="form-row inline-2">
+          <div class="form-row"><label>Üst boşluk</label><input id="offsetTop" type="number" min="-1000" max="1000" step="1" /></div>
+          <div class="form-row"><label>Alt boşluk</label><input id="offsetBottom" type="number" min="-1000" max="1000" step="1" /></div>
+        </div>
+        <div class="form-row inline-2">
+          <div class="form-row"><label>X aralığı</label><input id="gapX" type="number" min="-1000" max="1000" step="1" /></div>
+          <div class="form-row"><label>Y aralığı</label><input id="gapY" type="number" min="-1000" max="1000" step="1" /></div>
+        </div>
+      </div>
+    </div></section>
+  </div>
+
+  <script>
+    const DATA = {"ROOM_EDGES": {"DEPO4": [[[-1006, 561], [-1006, 2400]], [[-1006, 2400], [-986, 2400]], [[-747, 2400], [-200, 2400]], [[-200, 2400], [-200, 561]], [[-1006, 561], [-982, 561]], [[-816, 561], [-200, 561]]], "DEPO4_BLOKE": [[[-200, 0], [-1006, 0]], [[-1006, 0], [-1006, 561]], [[-1006, 561], [-982, 561]], [[-816, 561], [-200, 561]], [[-200, 561], [-200, 0]]], "DEPO3": [[[914, 3871], [2354, 3871]], [[2354, 3871], [2354, 2428]], [[2354, 2428], [1306, 2428]], [[1081, 2428], [914, 2428]], [[914, 2428], [914, 3871]]], "DEPO2": [[[2988, 2428], [2988, 1426]], [[2988, 1426], [1306, 1426]], [[1103, 1426], [643, 1426]], [[643, 1426], [643, 2428]], [[643, 2428], [1081, 2428]], [[1306, 2428], [2988, 2428]]], "FRIGO_DEPO": [[[643, 1426], [353, 1426]], [[353, 1426], [353, 2428]], [[353, 2428], [643, 2428]], [[643, 2428], [643, 2313]], [[643, 2146], [643, 1426]]], "MINUS18_DEPO": [[[0, 440], [0, 1426]], [[0, 1426], [617, 1426]], [[617, 1426], [617, 1376]], [[617, 1187], [617, 440]], [[617, 440], [250, 440]], [[50, 440], [0, 440]]], "URETIM_KOSE_DEPO": [[[617, 440], [250, 440]], [[50, 440], [0, 440]], [[0, 440], [0, 0]], [[0, 0], [617, 0]], [[617, 0], [617, 440]]], "DEPO1_BLOKE": [[[617, 0], [617, 440]], [[617, 440], [1092, 440]], [[1092, 440], [1092, 220]], [[1092, 30], [1092, 0]], [[1092, 0], [617, 0]]], "DEPO1": [[[2166, 0], [2143, 0]], [[1927, 0], [1427, 0]], [[1187, 0], [1092, 0]], [[1092, 0], [1092, 30]], [[1092, 220], [1092, 440]], [[1092, 440], [617, 440]], [[617, 440], [617, 1187]], [[617, 1376], [617, 1426]], [[617, 1426], [1103, 1426]], [[1306, 1426], [2166, 1426]], [[2166, 1426], [2166, 220]]], "PALET_BEKLEME": [[[2166, 1426], [2916, 1426]], [[2916, 1426], [2916, 0]], [[2916, 0], [2796, 0]], [[2578, 0], [2166, 0]], [[2166, 220], [2166, 1426]]], "GIRIS_AREA": [[[2314, 0], [2578, 0]], [[2796, 0], [2916, 0]], [[2916, 0], [2916, -75]], [[2916, -295], [2796, -295]], [[2578, -295], [2314, -295]], [[2314, -295], [2314, 0]]], "RAMPA_ALANI": [[[2946, -295], [2796, -295]], [[2578, -295], [2314, -295]], [[2314, -295], [2314, -555]], [[2314, -555], [2560, -555]], [[2828, -555], [2946, -555]], [[2946, -555], [2946, -295]]], "RAMPA": [[[2529, -555], [2529, -790]], [[2529, -790], [2859, -790]], [[2859, -790], [2859, -555]]], "TIR": [[[2574, -790], [2814, -790]], [[2814, -790], [2814, -1555]], [[2814, -1555], [2574, -1555]], [[2574, -1555], [2574, -790]]], "SARMA_MAKINESI": [[[617, 635], [1002, 635]]]}, "INTERNAL_WALL_EDGES": {"DEPO1": [[[1414, 435], [1479, 435]], [[1479, 435], [1479, 500]], [[1479, 500], [1414, 500]], [[1414, 500], [1414, 435]], [[1414, 935], [1479, 935]], [[1479, 935], [1479, 1000]], [[1479, 1000], [1414, 1000]], [[1414, 1000], [1414, 935]]], "PALET_BEKLEME": [[[2166, 435], [2231, 435]], [[2231, 435], [2231, 500]], [[2231, 500], [2166, 500]], [[2166, 500], [2166, 435]], [[2166, 935], [2231, 935]], [[2231, 935], [2231, 1000]], [[2231, 1000], [2166, 1000]], [[2166, 1000], [2166, 935]]]}, "DOOR_EDGES": {"KAPI_DEPO4_ANA_GIRIS": [[[-986, 2400], [-747, 2400]]], "KAPI_DEPO4_BLOKE_GECIS": [[[-982, 561], [-816, 561]]], "KAPI_SHD_23": [[[1081, 2428], [1306, 2428]]], "KAPI_SHD_12": [[[1103, 1426], [1306, 1426]]], "KAPI_FRIGO": [[[643, 2146], [643, 2313]]], "KAPI_DEPO1_MINUS18": [[[617, 1187], [617, 1376]]], "KAPI_URETIMKOSE_MINUS18": [[[50, 440], [250, 440]]], "KAPI_DEPO1_BLOKE": [[[1092, 30], [1092, 220]]], "KAPI_PALET_BEKLEME_DEPO1": [[[2166, 0], [2166, 220]]], "KAPI_ROBOT": [[[1927, 0], [2143, 0]]], "KAPI_URETIM": [[[1187, 0], [1427, 0]]], "KAPI_GIRIS_PALET_BEKLEME": [[[2578, 0], [2796, 0]]], "KAPI_DIS_GIRIS": [[[2916, -75], [2916, -295]]], "KAPI_GIRIS_RAMPA": [[[2796, -295], [2578, -295]]], "KAPI_RAMPA_TIR": [[[2560, -555], [2828, -555]]]}, "AREA_FILL_COLORS": {"DEPO1": "#eff6ff", "DEPO1_BLOKE": "#fee2e2", "DEPO2": "#ecfeff", "DEPO3": "#f0fdf4", "FRIGO_DEPO": "#f5f3ff", "MINUS18_DEPO": "#f3e8ff", "PALET_BEKLEME": "#fffbeb", "DEPO4": "#f8fafc", "DEPO4_BLOKE": "#f1f5f9", "GIRIS_AREA": "#fafafa", "RAMPA_ALANI": "#fafafa", "RAMPA": "#e2e8f0", "TIR": "#e5e7eb", "URETIM_KOSE_DEPO": "#f8fafc"}, "AREA_BOUNDS": {"DEPO3": {"x_min": 914, "x_max": 2354, "y_min": 2428, "y_max": 3871}, "DEPO2": {"x_min": 643, "x_max": 2988, "y_min": 1426, "y_max": 2428}, "DEPO1": {"x_min": 617, "x_max": 2166, "y_min": 0, "y_max": 1426}, "DEPO1_BLOKE": {"x_min": 617, "x_max": 1092, "y_min": 0, "y_max": 440}, "MINUS18_DEPO": {"x_min": 0, "x_max": 617, "y_min": 440, "y_max": 1426}, "DEPO4": {"x_min": -1006, "x_max": -200, "y_min": 561, "y_max": 2400}, "DEPO4_BLOKE": {"x_min": -1006, "x_max": -200, "y_min": 0, "y_max": 561}, "PALET_BEKLEME": {"x_min": 2166, "x_max": 2916, "y_min": 0, "y_max": 1426}, "FRIGO_DEPO": {"x_min": 353, "x_max": 643, "y_min": 1426, "y_max": 2428}}, "GENERATOR_MODES": {"bottom_left": "Sol alt köşe", "bottom_right": "Sağ alt köşe", "top_right": "Sağ üst köşe", "top_left": "Sol üst köşe", "column_top_left": "Sol üstten tek kolon"}, "DEFAULT_PROFILES": [{"meta": {"profile_name": "100x120", "description": "Simülasyondan bağımsız kroki yerleşim profili"}, "global": {"base_pallet_width_cm": 100, "base_pallet_height_cm": 120, "show_labels": true}, "areas": {"DEPO3": {"blocks": {"E": {"enabled": true, "prefix": "E", "generator_mode": "column_top_left", "reference_x": 914, "reference_y": 3871, "orientation": "rotated", "rows": 5, "cols": 1, "count": 5, "offset_left": 30, "offset_right": 30, "offset_top": 550, "offset_bottom": 30, "gap_x": 30, "gap_y": 30}, "F": {"enabled": true, "prefix": "F", "generator_mode": "top_right", "reference_x": 2354, "reference_y": 3871, "orientation": "rotated", "rows": 10, "cols": 7, "count": 70, "offset_left": 50, "offset_right": 50, "offset_top": 50, "offset_bottom": 30, "gap_x": 40, "gap_y": 40}}}, "DEPO2": {"blocks": {"C": {"enabled": true, "prefix": "C", "generator_mode": "bottom_left", "reference_x": 643, "reference_y": 1426, "orientation": "normal", "rows": 3, "cols": 3, "count": 9, "offset_left": 30, "offset_right": 30, "offset_top": 30, "offset_bottom": 30, "gap_x": 30, "gap_y": 30}, "D": {"enabled": true, "prefix": "D", "generator_mode": "top_right", "reference_x": 2988, "reference_y": 2428, "orientation": "normal", "rows": 5, "cols": 12, "count": 60, "offset_left": 30, "offset_right": 30, "offset_top": 212, "offset_bottom": 30, "gap_x": 40, "gap_y": 40}}}, "DEPO1": {"blocks": {"A": {"enabled": true, "prefix": "A", "generator_mode": "bottom_left", "reference_x": 617, "reference_y": 635, "orientation": "normal", "rows": 2, "cols": 3, "count": 6, "offset_left": 30, "offset_right": 30, "offset_top": 30, "offset_bottom": 300, "gap_x": 30, "gap_y": 30}, "B": {"enabled": true, "prefix": "B", "generator_mode": "top_right", "reference_x": 2166, "reference_y": 1426, "orientation": "normal", "rows": 7, "cols": 6, "count": 48, "offset_left": 30, "offset_right": 30, "offset_top": 160, "offset_bottom": 30, "gap_x": 30, "gap_y": 30}}}, "PALET_BEKLEME": {"blocks": {"P": {"enabled": true, "prefix": "P", "generator_mode": "top_right", "reference_x": 2916, "reference_y": 1426, "orientation": "normal", "rows": 7, "cols": 3, "count": 35, "offset_left": 160, "offset_right": 230, "offset_top": 140, "offset_bottom": 30, "gap_x": 30, "gap_y": 30}, "P_ARA": {"enabled": true, "prefix": "PA", "generator_mode": "bottom_left", "reference_x": 2166, "reference_y": 500, "orientation": "normal", "rows": 2, "cols": 1, "count": 2, "offset_left": 30, "offset_right": 30, "offset_top": 30, "offset_bottom": 65, "gap_x": 30, "gap_y": 30, "bounds_override": {"x_min": 2166, "x_max": 2461, "y_min": 500, "y_max": 935}}, "P_UST": {"enabled": true, "prefix": "PU", "generator_mode": "bottom_left", "reference_x": 2166, "reference_y": 1000, "orientation": "normal", "rows": 2, "cols": 1, "count": 2, "offset_left": 30, "offset_right": 30, "offset_top": 30, "offset_bottom": 30, "gap_x": 30, "gap_y": 30, "bounds_override": {"x_min": 2166, "x_max": 2461, "y_min": 1000, "y_max": 1426}}, "P_ALT": {"enabled": true, "prefix": "PD", "generator_mode": "top_left", "reference_x": 2166, "reference_y": 435, "orientation": "normal", "rows": 1, "cols": 1, "count": 1, "offset_left": 30, "offset_right": 30, "offset_top": 70, "offset_bottom": 30, "gap_x": 30, "gap_y": 30, "bounds_override": {"x_min": 2166, "x_max": 2461, "y_min": 0, "y_max": 435}}}}, "DEPO1_BLOKE": {"blocks": {"H": {"enabled": true, "prefix": "H", "generator_mode": "bottom_left", "reference_x": 617, "reference_y": 0, "orientation": "rotated", "rows": 3, "cols": 3, "count": 9, "offset_left": 25, "offset_right": 30, "offset_top": 30, "offset_bottom": 30, "gap_x": 30, "gap_y": 30}}}, "MINUS18_DEPO": {"blocks": {"M": {"enabled": true, "prefix": "M", "generator_mode": "bottom_left", "reference_x": 0, "reference_y": 440, "orientation": "rotated", "rows": 5, "cols": 4, "count": 28, "offset_left": 20, "offset_right": 20, "offset_top": 130, "offset_bottom": 130, "gap_x": 30, "gap_y": 30}}}, "FRIGO_DEPO": {"blocks": {"R": {"enabled": true, "prefix": "R", "generator_mode": "bottom_left", "reference_x": 353, "reference_y": 1426, "orientation": "normal", "rows": 6, "cols": 2, "count": 12, "offset_left": 30, "offset_right": 30, "offset_top": 30, "offset_bottom": 30, "gap_x": 30, "gap_y": 30}}}, "DEPO4_BLOKE": {"blocks": {"Q": {"enabled": true, "prefix": "Q", "generator_mode": "bottom_right", "reference_x": -200, "reference_y": 0, "orientation": "normal", "rows": 3, "cols": 6, "count": 24, "offset_left": 30, "offset_right": 30, "offset_top": 30, "offset_bottom": 30, "gap_x": 29, "gap_y": 30}}}, "DEPO4": {"blocks": {"G": {"enabled": true, "prefix": "G", "generator_mode": "bottom_right", "reference_x": -200, "reference_y": 561, "orientation": "normal", "rows": 12, "cols": 5, "count": 60, "offset_left": 30, "offset_right": 30, "offset_top": 30, "offset_bottom": 70, "gap_x": 25, "gap_y": 25}}}}}, {"meta": {"profile_name": "80x120_yeni", "description": "Simülasyondan bağımsız kroki yerleşim profili"}, "global": {"base_pallet_width_cm": 80, "base_pallet_height_cm": 120, "show_labels": true}, "areas": {"DEPO3": {"blocks": {"E": {"enabled": true, "prefix": "E", "generator_mode": "column_top_left", "reference_x": 914, "reference_y": 3871, "orientation": "rotated", "rows": 5, "cols": 1, "count": 5, "offset_left": 30, "offset_right": 30, "offset_top": 550, "offset_bottom": 30, "gap_x": 30, "gap_y": 50}, "F": {"enabled": true, "prefix": "F", "generator_mode": "top_right", "reference_x": 2354, "reference_y": 3871, "orientation": "rotated", "rows": 13, "cols": 7, "count": 840, "offset_left": 30, "offset_right": 30, "offset_top": 30, "offset_bottom": 30, "gap_x": 30, "gap_y": 28}}}, "DEPO2": {"blocks": {"C": {"enabled": true, "prefix": "C", "generator_mode": "bottom_left", "reference_x": 643, "reference_y": 1426, "orientation": "normal", "rows": 3, "cols": 4, "count": 12, "offset_left": 30, "offset_right": 30, "offset_top": 30, "offset_bottom": 30, "gap_x": 30, "gap_y": 30}, "D": {"enabled": true, "prefix": "D", "generator_mode": "top_right", "reference_x": 2988, "reference_y": 2428, "orientation": "normal", "rows": 5, "cols": 15, "count": 75, "offset_left": 30, "offset_right": 30, "offset_top": 212, "offset_bottom": 30, "gap_x": 30, "gap_y": 40}}}, "DEPO1": {"blocks": {"A": {"enabled": true, "prefix": "A", "generator_mode": "bottom_left", "reference_x": 617, "reference_y": 635, "orientation": "normal", "rows": 2, "cols": 4, "count": 12, "offset_left": 30, "offset_right": 30, "offset_top": 30, "offset_bottom": 300, "gap_x": 30, "gap_y": 30}, "B": {"enabled": true, "prefix": "B", "generator_mode": "top_right", "reference_x": 2166, "reference_y": 1426, "orientation": "normal", "rows": 7, "cols": 7, "count": 56, "offset_left": 30, "offset_right": 30, "offset_top": 140, "offset_bottom": 30, "gap_x": 30, "gap_y": 30}}}, "PALET_BEKLEME": {"blocks": {"P": {"enabled": true, "prefix": "P", "generator_mode": "top_right", "reference_x": 2916, "reference_y": 1426, "orientation": "normal", "rows": 7, "cols": 4, "count": 28, "offset_left": 140, "offset_right": 200, "offset_top": 140, "offset_bottom": 246, "gap_x": 30, "gap_y": 30}, "P_ARA": {"enabled": true, "prefix": "PA", "generator_mode": "bottom_left", "reference_x": 2166, "reference_y": 500, "orientation": "normal", "rows": 2, "cols": 1, "count": 2, "offset_left": 30, "offset_right": 30, "offset_top": 30, "offset_bottom": 65, "gap_x": 30, "gap_y": 30, "bounds_override": {"x_min": 2166, "x_max": 2461, "y_min": 500, "y_max": 935}}, "P_UST": {"enabled": true, "prefix": "PU", "generator_mode": "bottom_left", "reference_x": 2166, "reference_y": 1000, "orientation": "normal", "rows": 2, "cols": 1, "count": 2, "offset_left": 30, "offset_right": 30, "offset_top": 30, "offset_bottom": 30, "gap_x": 30, "gap_y": 30, "bounds_override": {"x_min": 2166, "x_max": 2461, "y_min": 1000, "y_max": 1426}}, "P_ALT": {"enabled": true, "prefix": "PD", "generator_mode": "top_left", "reference_x": 2166, "reference_y": 435, "orientation": "normal", "rows": 1, "cols": 1, "count": 1, "offset_left": 30, "offset_right": 30, "offset_top": 50, "offset_bottom": 30, "gap_x": 30, "gap_y": 30, "bounds_override": {"x_min": 2166, "x_max": 2461, "y_min": 0, "y_max": 435}}}}, "DEPO1_BLOKE": {"blocks": {"H": {"enabled": true, "prefix": "H", "generator_mode": "bottom_left", "reference_x": 617, "reference_y": 0, "orientation": "rotated", "rows": 4, "cols": 3, "count": 12, "offset_left": 30, "offset_right": 30, "offset_top": 30, "offset_bottom": 30, "gap_x": 27, "gap_y": 20}}}, "MINUS18_DEPO": {"blocks": {"M": {"enabled": true, "prefix": "M", "generator_mode": "bottom_left", "reference_x": 0, "reference_y": 440, "orientation": "rotated", "rows": 6, "cols": 4, "count": 28, "offset_left": 23, "offset_right": 23, "offset_top": 120, "offset_bottom": 120, "gap_x": 30, "gap_y": 30}}}, "FRIGO_DEPO": {"blocks": {"R": {"enabled": true, "prefix": "R", "generator_mode": "bottom_left", "reference_x": 353, "reference_y": 1426, "orientation": "normal", "rows": 6, "cols": 2, "count": 12, "offset_left": 30, "offset_right": 30, "offset_top": 30, "offset_bottom": 30, "gap_x": 30, "gap_y": 30}}}, "DEPO4_BLOKE": {"blocks": {"Q": {"enabled": true, "prefix": "Q", "generator_mode": "bottom_right", "reference_x": -200, "reference_y": 0, "orientation": "normal", "rows": 3, "cols": 7, "count": 28, "offset_left": 30, "offset_right": 30, "offset_top": 111, "offset_bottom": 30, "gap_x": 30, "gap_y": 30}}}, "DEPO4": {"blocks": {"G": {"enabled": true, "prefix": "G", "generator_mode": "bottom_right", "reference_x": -200, "reference_y": 561, "orientation": "normal", "rows": 12, "cols": 6, "count": 72, "offset_left": 30, "offset_right": 30, "offset_top": 30, "offset_bottom": 30, "gap_x": 30, "gap_y": 30}}}}}]};
+    const STORAGE_KEY = 'kroki-layout-editor-profiles-v12-web';
+    const EPS = 1e-6;
+
+    const state = {
+      profiles: {},
+      currentProfileName: null,
+      activeArea: null,
+      activeBlock: null,
+      dirty: false,
+      layoutPayload: { areas: {}, slots: [], summary: {}, diagnostics_by_block: {} },
+      sceneBounds: null,
+    };
+
+    const el = {
+      profileList: document.getElementById('profileList'),
+      tree: document.getElementById('tree'),
+      profileNameLabel: document.getElementById('profileNameLabel'),
+      baseW: document.getElementById('baseW'),
+      baseH: document.getElementById('baseH'),
+      showLabels: document.getElementById('showLabels'),
+      summaryText: document.getElementById('summaryText'),
+      areaInfo: document.getElementById('areaInfo'),
+      blockDiag: document.getElementById('blockDiag'),
+      enabled: document.getElementById('enabled'),
+      prefix: document.getElementById('prefix'),
+      generatorMode: document.getElementById('generatorMode'),
+      orientation: document.getElementById('orientation'),
+      rows: document.getElementById('rows'),
+      cols: document.getElementById('cols'),
+      count: document.getElementById('count'),
+      referenceX: document.getElementById('referenceX'),
+      referenceY: document.getElementById('referenceY'),
+      offsetLeft: document.getElementById('offsetLeft'),
+      offsetRight: document.getElementById('offsetRight'),
+      offsetTop: document.getElementById('offsetTop'),
+      offsetBottom: document.getElementById('offsetBottom'),
+      gapX: document.getElementById('gapX'),
+      gapY: document.getElementById('gapY'),
+      hud: document.getElementById('hud'),
+      scene: document.getElementById('scene'),
+      statusText: document.getElementById('statusText'),
+      saveBtn: document.getElementById('saveBtn'),
+      saveAsBtn: document.getElementById('saveAsBtn'),
+      refreshBtn: document.getElementById('refreshBtn'),
+      newProfileBtn: document.getElementById('newProfileBtn'),
+      duplicateProfileBtn: document.getElementById('duplicateProfileBtn'),
+      deleteProfileBtn: document.getElementById('deleteProfileBtn'),
+      exportJsonBtn: document.getElementById('exportJsonBtn'),
+      importJsonBtn: document.getElementById('importJsonBtn'),
+      printEmptyA4Btn: document.getElementById('printEmptyA4Btn'),
+      importJsonInput: document.getElementById('importJsonInput'),
+    };
+
+    function deepClone(obj) {
+      return JSON.parse(JSON.stringify(obj));
+    }
+
+    function slugify(name) {
+      return String(name || '').trim().replace(/[^a-zA-Z0-9_-]+/g, '_').replace(/_+/g, '_').replace(/^_|_$/g, '') || 'profil';
+    }
+
+    function makeProfileMap(profiles) {
+      const map = {};
+      for (const profile of profiles) {
+        const name = String(profile?.meta?.profile_name || 'profil');
+        map[name] = deepClone(profile);
+      }
+      return map;
+    }
+
+    function loadStoredProfiles() {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return makeProfileMap(DATA.DEFAULT_PROFILES);
+      try {
+        const parsed = JSON.parse(raw);
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('bad');
+        const names = Object.keys(parsed);
+        if (!names.length) return makeProfileMap(DATA.DEFAULT_PROFILES);
+        return parsed;
+      } catch (err) {
+        console.warn('Profiles load failed, defaults used.', err);
+        return makeProfileMap(DATA.DEFAULT_PROFILES);
+      }
+    }
+
+    function persistProfiles() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state.profiles, null, 2));
+    }
+
+    function currentProfile() {
+      return state.currentProfileName ? state.profiles[state.currentProfileName] : null;
+    }
+
+    function setDirty(value) {
+      state.dirty = !!value;
+      const suffix = state.dirty ? ' *' : '';
+      document.title = `Kroki Palet Yerleşim Editörü - Web${suffix}`;
+      const label = state.currentProfileName ? `Aktif profil: ${state.currentProfileName}${state.dirty ? ' (kaydedilmedi)' : ''}` : 'Hazır';
+      el.statusText.textContent = label;
+    }
+
+    function safeNumber(value, fallback = 0) {
+      const num = Number(value);
+      return Number.isFinite(num) ? num : fallback;
+    }
+
+    function palletSizeFromConfig(globalCfg, blockCfg) {
+      const baseW = safeNumber(globalCfg?.base_pallet_width_cm, 100);
+      const baseH = safeNumber(globalCfg?.base_pallet_height_cm, 120);
+      const orientation = String(blockCfg?.orientation || 'normal').trim().toLowerCase();
+      return orientation === 'rotated' ? [baseH, baseW] : [baseW, baseH];
+    }
+
+    function resolveBounds(areaCode, blockCfg = null) {
+      const bounds = deepClone(DATA.AREA_BOUNDS[areaCode] || {});
+      const override = blockCfg?.bounds_override;
+      if (override && typeof override === 'object') {
+        for (const key of ['x_min', 'x_max', 'y_min', 'y_max']) {
+          if (key in override) bounds[key] = safeNumber(override[key], bounds[key]);
+        }
+      }
+      return bounds;
+    }
+
+    function insideBounds(areaCode, x, y, w, h, blockCfg = null) {
+      const bounds = resolveBounds(areaCode, blockCfg);
+      if (!Object.keys(bounds).length) return true;
+      return x >= bounds.x_min - EPS && y >= bounds.y_min - EPS && x + w <= bounds.x_max + EPS && y + h <= bounds.y_max + EPS;
+    }
+
+    function rectanglesOverlap(a, b) {
+      return !(a.x + a.w <= b.x + EPS || b.x + b.w <= a.x + EPS || a.y + a.h <= b.y + EPS || b.y + b.h <= a.y + EPS);
+    }
+
+    function generateBottomLeft(blockCfg, slotW, slotH) {
+      const refX = safeNumber(blockCfg.reference_x, 0), refY = safeNumber(blockCfg.reference_y, 0);
+      const rows = Math.max(0, Math.trunc(safeNumber(blockCfg.rows, 0))), cols = Math.max(0, Math.trunc(safeNumber(blockCfg.cols, 0)));
+      const gapX = safeNumber(blockCfg.gap_x, 0), gapY = safeNumber(blockCfg.gap_y, 0);
+      const offsetLeft = safeNumber(blockCfg.offset_left, 0), offsetBottom = safeNumber(blockCfg.offset_bottom, 0);
+      const startX = refX + offsetLeft, startY = refY + offsetBottom;
+      const pts = [];
+      for (let c = 0; c < cols; c++) {
+        const x = startX + c * (slotW + gapX);
+        for (let r = 0; r < rows; r++) {
+          const y = startY + r * (slotH + gapY);
+          pts.push([x, y]);
+        }
+      }
+      return pts;
+    }
+
+    function generateBottomRight(blockCfg, slotW, slotH) {
+      const refX = safeNumber(blockCfg.reference_x, 0), refY = safeNumber(blockCfg.reference_y, 0);
+      const rows = Math.max(0, Math.trunc(safeNumber(blockCfg.rows, 0))), cols = Math.max(0, Math.trunc(safeNumber(blockCfg.cols, 0)));
+      const gapX = safeNumber(blockCfg.gap_x, 0), gapY = safeNumber(blockCfg.gap_y, 0);
+      const offsetRight = safeNumber(blockCfg.offset_right, 0), offsetBottom = safeNumber(blockCfg.offset_bottom, 0);
+      const pts = [];
+      const startY = refY + offsetBottom;
+      for (let c = 0; c < cols; c++) {
+        const x = refX - offsetRight - slotW - c * (slotW + gapX);
+        for (let r = 0; r < rows; r++) {
+          const y = startY + r * (slotH + gapY);
+          pts.push([x, y]);
+        }
+      }
+      return pts;
+    }
+
+    function generateTopRight(blockCfg, slotW, slotH) {
+      const refX = safeNumber(blockCfg.reference_x, 0), refY = safeNumber(blockCfg.reference_y, 0);
+      const rows = Math.max(0, Math.trunc(safeNumber(blockCfg.rows, 0))), cols = Math.max(0, Math.trunc(safeNumber(blockCfg.cols, 0)));
+      const gapX = safeNumber(blockCfg.gap_x, 0), gapY = safeNumber(blockCfg.gap_y, 0);
+      const offsetRight = safeNumber(blockCfg.offset_right, 0), offsetTop = safeNumber(blockCfg.offset_top, 0);
+      const pts = [];
+      for (let c = 0; c < cols; c++) {
+        const x = refX - offsetRight - slotW - c * (slotW + gapX);
+        for (let r = 0; r < rows; r++) {
+          const y = refY - offsetTop - slotH - r * (slotH + gapY);
+          pts.push([x, y]);
+        }
+      }
+      return pts;
+    }
+
+    function generateTopLeft(blockCfg, slotW, slotH) {
+      const refX = safeNumber(blockCfg.reference_x, 0), refY = safeNumber(blockCfg.reference_y, 0);
+      const rows = Math.max(0, Math.trunc(safeNumber(blockCfg.rows, 0))), cols = Math.max(0, Math.trunc(safeNumber(blockCfg.cols, 0)));
+      const gapX = safeNumber(blockCfg.gap_x, 0), gapY = safeNumber(blockCfg.gap_y, 0);
+      const offsetLeft = safeNumber(blockCfg.offset_left, 0), offsetTop = safeNumber(blockCfg.offset_top, 0);
+      const startX = refX + offsetLeft;
+      const pts = [];
+      for (let c = 0; c < cols; c++) {
+        const x = startX + c * (slotW + gapX);
+        for (let r = 0; r < rows; r++) {
+          const y = refY - offsetTop - slotH - r * (slotH + gapY);
+          pts.push([x, y]);
+        }
+      }
+      return pts;
+    }
+
+    function generateColumnTopLeft(blockCfg, slotW, slotH) {
+      const refX = safeNumber(blockCfg.reference_x, 0), refY = safeNumber(blockCfg.reference_y, 0);
+      const count = Math.max(0, Math.trunc(safeNumber(blockCfg.count, 0)));
+      const gapY = safeNumber(blockCfg.gap_y, 0);
+      const offsetLeft = safeNumber(blockCfg.offset_left, 0), offsetTop = safeNumber(blockCfg.offset_top, 0);
+      const x = refX + offsetLeft;
+      const pts = [];
+      for (let i = 0; i < count; i++) {
+        const y = refY - offsetTop - slotH - i * (slotH + gapY);
+        pts.push([x, y]);
+      }
+      return pts;
+    }
+
+    const GENERATOR_DISPATCH = {
+      bottom_left: generateBottomLeft,
+      bottom_right: generateBottomRight,
+      top_right: generateTopRight,
+      top_left: generateTopLeft,
+      column_top_left: generateColumnTopLeft,
+    };
+
+    function computeBlockDiagnostics(areaCode, blockCode, blockCfg, slots) {
+      const bounds = resolveBounds(areaCode, blockCfg);
+      const areaW = safeNumber(bounds.x_max, 0) - safeNumber(bounds.x_min, 0);
+      const areaH = safeNumber(bounds.y_max, 0) - safeNumber(bounds.y_min, 0);
+      const requested = {
+        left: safeNumber(blockCfg.offset_left, 0),
+        right: safeNumber(blockCfg.offset_right, 0),
+        top: safeNumber(blockCfg.offset_top, 0),
+        bottom: safeNumber(blockCfg.offset_bottom, 0),
+      };
+      const available = {
+        width: Math.max(0, areaW - requested.left - requested.right),
+        height: Math.max(0, areaH - requested.top - requested.bottom),
+      };
+      if (!slots.length) {
+        return { area_width: areaW, area_height: areaH, requested_margins: requested, actual_margins: {left:null,right:null,top:null,bottom:null}, footprint_width: 0, footprint_height: 0, available_width: available.width, available_height: available.height, issues: [] };
+      }
+      const minX = Math.min(...slots.map(s => s.x));
+      const minY = Math.min(...slots.map(s => s.y));
+      const maxX = Math.max(...slots.map(s => s.x + s.w));
+      const maxY = Math.max(...slots.map(s => s.y + s.h));
+      const actual = {
+        left: minX - safeNumber(bounds.x_min, minX),
+        right: safeNumber(bounds.x_max, maxX) - maxX,
+        bottom: minY - safeNumber(bounds.y_min, minY),
+        top: safeNumber(bounds.y_max, maxY) - maxY,
+      };
+      const footprintW = maxX - minX;
+      const footprintH = maxY - minY;
+      const issues = [];
+      for (const side of ['left','right','top','bottom']) {
+        if (actual[side] + EPS < requested[side]) issues.push(`${areaCode}/${blockCode}: ${side} boşluk yetersiz (istenen=${requested[side].toFixed(0)} cm, gerçek=${actual[side].toFixed(0)} cm)`);
+      }
+      if (footprintW > available.width + EPS) issues.push(`${areaCode}/${blockCode}: blok genişliği fazla (gereken=${footprintW.toFixed(0)} cm, izinli=${available.width.toFixed(0)} cm)`);
+      if (footprintH > available.height + EPS) issues.push(`${areaCode}/${blockCode}: blok yüksekliği fazla (gereken=${footprintH.toFixed(0)} cm, izinli=${available.height.toFixed(0)} cm)`);
+      return { area_width: areaW, area_height: areaH, requested_margins: requested, actual_margins: actual, footprint_width: footprintW, footprint_height: footprintH, available_width: available.width, available_height: available.height, issues };
+    }
+
+    function generateLayout(profile) {
+      const globalCfg = deepClone(profile?.global || {});
+      const areaResults = {};
+      const flatSlots = [];
+      const errors = [];
+      const diagnosticsByBlock = {};
+
+      for (const [areaCode, areaCfg] of Object.entries(profile?.areas || {})) {
+        const blockMap = deepClone(areaCfg?.blocks || {});
+        areaResults[areaCode] = {};
+        diagnosticsByBlock[areaCode] = {};
+        for (const [blockCode, blockCfg] of Object.entries(blockMap)) {
+          if (!Boolean(blockCfg.enabled ?? true)) {
+            areaResults[areaCode][blockCode] = [];
+            diagnosticsByBlock[areaCode][blockCode] = computeBlockDiagnostics(areaCode, blockCode, blockCfg, []);
+            continue;
+          }
+          const [slotW, slotH] = palletSizeFromConfig(globalCfg, blockCfg);
+          const generatorMode = String(blockCfg.generator_mode || 'bottom_left');
+          const generator = GENERATOR_DISPATCH[generatorMode];
+          if (!generator) {
+            const msg = `${areaCode}/${blockCode}: bilinmeyen generator_mode=${generatorMode}`;
+            errors.push(msg);
+            areaResults[areaCode][blockCode] = [];
+            diagnosticsByBlock[areaCode][blockCode] = {
+              issues: [msg], area_width: 0, area_height: 0,
+              requested_margins: { left:0, right:0, top:0, bottom:0 },
+              actual_margins: { left:null, right:null, top:null, bottom:null },
+              footprint_width: 0, footprint_height: 0, available_width: 0, available_height: 0,
+            };
+            continue;
+          }
+          let points = generator(blockCfg, slotW, slotH);
+          const slots = [];
+          const prefix = String(blockCfg.prefix || blockCode);
+          const expectedCount = Math.trunc(safeNumber(blockCfg.count, points.length));
+          if (generatorMode !== 'column_top_left') points = points.slice(0, Math.max(0, expectedCount));
+          points.forEach(([x,y], idx) => {
+            const ok = insideBounds(areaCode, x, y, slotW, slotH, blockCfg);
+            const issues = [];
+            if (!ok) issues.push(`${areaCode}/${prefix}${idx+1}: sınır dışına taşıyor`);
+            const slot = { slot_id: `${prefix}${idx+1}`, area_code: areaCode, block_code: blockCode, x, y, w: slotW, h: slotH, in_bounds: ok, issues };
+            slot.is_valid = slot.in_bounds && slot.issues.length === 0;
+            slots.push(slot);
+            flatSlots.push(slot);
+            if (issues.length) errors.push(...issues);
+          });
+          const diag = computeBlockDiagnostics(areaCode, blockCode, blockCfg, slots);
+          diagnosticsByBlock[areaCode][blockCode] = diag;
+          if (diag.issues?.length) {
+            errors.push(...diag.issues);
+            slots.forEach(slot => { slot.issues.push(...diag.issues); slot.is_valid = slot.in_bounds && slot.issues.length === 0; });
+          }
+          areaResults[areaCode][blockCode] = slots;
+        }
+      }
+
+      for (let i=0; i<flatSlots.length; i++) {
+        const slotA = flatSlots[i];
+        for (let j=i+1; j<flatSlots.length; j++) {
+          const slotB = flatSlots[j];
+          if (rectanglesOverlap(slotA, slotB)) {
+            const msg = `Çakışma: ${slotA.area_code}/${slotA.slot_id} ile ${slotB.area_code}/${slotB.slot_id} üst üste geliyor`;
+            slotA.issues.push(msg); slotB.issues.push(msg);
+            slotA.is_valid = false; slotB.is_valid = false;
+            errors.push(msg);
+          }
+        }
+      }
+
+      const countsByArea = {};
+      for (const [areaCode, blockMap] of Object.entries(areaResults)) {
+        countsByArea[areaCode] = Object.values(blockMap).reduce((sum, arr) => sum + arr.length, 0);
+      }
+      return {
+        areas: areaResults,
+        slots: flatSlots,
+        summary: { total_slots: flatSlots.length, error_count: errors.length, errors, counts_by_area: countsByArea },
+        diagnostics_by_block: diagnosticsByBlock,
+      };
+    }
+
+    function computeSceneBounds() {
+      const xs = [], ys = [];
+      for (const groups of [DATA.ROOM_EDGES, DATA.INTERNAL_WALL_EDGES]) {
+        Object.values(groups).forEach(segments => segments.forEach(seg => { xs.push(seg[0][0], seg[1][0]); ys.push(seg[0][1], seg[1][1]); }));
+      }
+      Object.values(DATA.AREA_BOUNDS).forEach(b => { xs.push(b.x_min, b.x_max); ys.push(b.y_min, b.y_max); });
+      return { minX: Math.min(...xs) - 150, minY: Math.min(...ys) - 150, maxX: Math.max(...xs) + 150, maxY: Math.max(...ys) + 150 };
+    }
+
+    function mapY(sceneBounds, y) {
+      return sceneBounds.maxY - y + sceneBounds.minY;
+    }
+
+    function createSvgElement(tag, attrs = {}) {
+      const node = document.createElementNS('http://www.w3.org/2000/svg', tag);
+      for (const [key, value] of Object.entries(attrs)) node.setAttribute(key, String(value));
+      return node;
+    }
+
+    function renderProfiles() {
+      const names = Object.keys(state.profiles).sort((a,b) => a.localeCompare(b, 'tr'));
+      el.profileList.innerHTML = '';
+      names.forEach(name => {
+        const item = document.createElement('button');
+        item.className = `profile-item${name === state.currentProfileName ? ' active' : ''}`;
+        item.textContent = name;
+        item.addEventListener('click', () => selectProfile(name));
+        el.profileList.appendChild(item);
+      });
+    }
+
+    function renderTree() {
+      const profile = currentProfile();
+      el.tree.innerHTML = '';
+      if (!profile) return;
+      for (const [areaCode, areaCfg] of Object.entries(profile.areas || {})) {
+        const area = document.createElement('div');
+        area.className = 'tree-area';
+        const head = document.createElement('div');
+        head.className = 'tree-area-head';
+        head.textContent = areaCode;
+        area.appendChild(head);
+        const blocksWrap = document.createElement('div');
+        blocksWrap.className = 'tree-blocks';
+        for (const [blockCode, blockCfg] of Object.entries(areaCfg.blocks || {})) {
+          const btn = document.createElement('button');
+          btn.className = `tree-block${state.activeArea === areaCode && state.activeBlock === blockCode ? ' active' : ''}`;
+          btn.innerHTML = `<div>${blockCode}</div><small>${blockCfg.prefix || blockCode} · ${DATA.GENERATOR_MODES[blockCfg.generator_mode] || blockCfg.generator_mode}</small>`;
+          btn.addEventListener('click', () => selectBlock(areaCode, blockCode));
+          blocksWrap.appendChild(btn);
+        }
+        area.appendChild(blocksWrap);
+        el.tree.appendChild(area);
+      }
+    }
+
+    function formatBlockInfo(areaCode, blockCode, blockCfg) {
+      const bounds = resolveBounds(areaCode, blockCfg);
+      const areaBounds = DATA.AREA_BOUNDS[areaCode] || {};
+      const width = safeNumber(bounds.x_max, 0) - safeNumber(bounds.x_min, 0);
+      const height = safeNumber(bounds.y_max, 0) - safeNumber(bounds.y_min, 0);
+      const lines = [
+        `${areaCode} / ${blockCode}`,
+        `x:[${bounds.x_min ?? '-'}, ${bounds.x_max ?? '-'}]  y:[${bounds.y_min ?? '-'}, ${bounds.y_max ?? '-'}]`,
+        `Alan boyutu: ${width.toFixed(0)} x ${height.toFixed(0)} cm`,
+      ];
+      if (blockCfg.bounds_override) {
+        const fullW = safeNumber(areaBounds.x_max, 0) - safeNumber(areaBounds.x_min, 0);
+        const fullH = safeNumber(areaBounds.y_max, 0) - safeNumber(areaBounds.y_min, 0);
+        lines.push(`Ana alan: ${fullW.toFixed(0)} x ${fullH.toFixed(0)} cm içinde yerel bölge`);
+      }
+      return lines.join('\n');
+    }
+
+    function formatDiag(diag) {
+      if (!diag) return '-';
+      const req = diag.requested_margins || {};
+      const act = diag.actual_margins || {};
+      const fmt = v => v === null || v === undefined ? '-' : `${Number(v).toFixed(0)} cm`;
+      const lines = [
+        `Alan: ${safeNumber(diag.area_width,0).toFixed(0)} x ${safeNumber(diag.area_height,0).toFixed(0)} cm`,
+        `Yerleşim izi: ${safeNumber(diag.footprint_width,0).toFixed(0)} x ${safeNumber(diag.footprint_height,0).toFixed(0)} cm`,
+        `İzinli alan: ${safeNumber(diag.available_width,0).toFixed(0)} x ${safeNumber(diag.available_height,0).toFixed(0)} cm`,
+        `Boşluklar  istenen / gerçek\nSol: ${fmt(req.left)} / ${fmt(act.left)}   Sağ: ${fmt(req.right)} / ${fmt(act.right)}\nÜst: ${fmt(req.top)} / ${fmt(act.top)}   Alt: ${fmt(req.bottom)} / ${fmt(act.bottom)}`,
+      ];
+      if (diag.issues?.length) {
+        lines.push('Sorunlar:');
+        diag.issues.slice(0,4).forEach(msg => lines.push(`- ${msg}`));
+      }
+      return lines.join('\n');
+    }
+
+    function renderForm() {
+      const profile = currentProfile();
+      el.profileNameLabel.textContent = profile?.meta?.profile_name || '-';
+      if (!profile) return;
+      el.baseW.value = safeNumber(profile.global?.base_pallet_width_cm, 100);
+      el.baseH.value = safeNumber(profile.global?.base_pallet_height_cm, 120);
+      el.showLabels.checked = Boolean(profile.global?.show_labels ?? true);
+      const blockCfg = state.activeArea && state.activeBlock ? profile.areas?.[state.activeArea]?.blocks?.[state.activeBlock] : null;
+      if (!blockCfg) {
+        el.areaInfo.textContent = 'Blok seç';
+        el.blockDiag.value = '-';
+        el.enabled.checked = false;
+        el.prefix.textContent = '-';
+        return;
+      }
+      el.areaInfo.textContent = formatBlockInfo(state.activeArea, state.activeBlock, blockCfg);
+      const diag = state.layoutPayload?.diagnostics_by_block?.[state.activeArea]?.[state.activeBlock] || null;
+      el.blockDiag.value = formatDiag(diag);
+      el.enabled.checked = Boolean(blockCfg.enabled ?? true);
+      el.prefix.textContent = String(blockCfg.prefix || state.activeBlock);
+      el.generatorMode.value = String(blockCfg.generator_mode || 'bottom_left');
+      el.orientation.value = String(blockCfg.orientation || 'normal');
+      el.rows.value = Math.trunc(safeNumber(blockCfg.rows, 0));
+      el.cols.value = Math.trunc(safeNumber(blockCfg.cols, 0));
+      el.count.value = Math.trunc(safeNumber(blockCfg.count, 0));
+      el.referenceX.value = Math.trunc(safeNumber(blockCfg.reference_x, 0));
+      el.referenceY.value = Math.trunc(safeNumber(blockCfg.reference_y, 0));
+      el.offsetLeft.value = Math.trunc(safeNumber(blockCfg.offset_left, 0));
+      el.offsetRight.value = Math.trunc(safeNumber(blockCfg.offset_right, 0));
+      el.offsetTop.value = Math.trunc(safeNumber(blockCfg.offset_top, 0));
+      el.offsetBottom.value = Math.trunc(safeNumber(blockCfg.offset_bottom, 0));
+      el.gapX.value = Math.trunc(safeNumber(blockCfg.gap_x, 0));
+      el.gapY.value = Math.trunc(safeNumber(blockCfg.gap_y, 0));
+    }
+
+    function renderSummary() {
+      const summary = state.layoutPayload?.summary || {};
+      const counts = summary.counts_by_area || {};
+      const lines = [
+        `Toplam palet: ${summary.total_slots || 0}`,
+        `Hata sayısı: ${summary.error_count || 0}`,
+        'Alan bazlı adet:',
+      ];
+      Object.entries(counts).forEach(([areaCode, count]) => lines.push(`- ${areaCode}: ${count}`));
+      if (summary.errors?.length) {
+        lines.push('İlk hatalar:');
+        summary.errors.slice(0,5).forEach(msg => lines.push(`- ${msg}`));
+      }
+      el.summaryText.value = lines.join('\n');
+      el.hud.textContent = `Toplam palet: ${summary.total_slots || 0}    Hata: ${summary.error_count || 0}`;
+    }
+
+    function renderScene() {
+      const profile = currentProfile();
+      const svg = el.scene;
+      svg.innerHTML = '';
+      if (!profile) return;
+      const b = state.sceneBounds;
+      const width = b.maxX - b.minX;
+      const height = b.maxY - b.minY;
+      svg.setAttribute('viewBox', `${b.minX} ${b.minY} ${width} ${height}`);
+
+      const bg = createSvgElement('rect', { x: b.minX, y: b.minY, width, height, fill: '#f8fbff' });
+      svg.appendChild(bg);
+
+      for (const [areaCode, bounds] of Object.entries(DATA.AREA_BOUNDS)) {
+        const y = mapY(b, bounds.y_max);
+        const rect = createSvgElement('rect', {
+          x: bounds.x_min,
+          y,
+          width: bounds.x_max - bounds.x_min,
+          height: bounds.y_max - bounds.y_min,
+          rx: 14,
+          fill: DATA.AREA_FILL_COLORS[areaCode] || '#f8fafc',
+          'fill-opacity': 0.62,
+          stroke: areaCode === state.activeArea ? '#1d4ed8' : '#94a3b8',
+          'stroke-width': areaCode === state.activeArea ? 9 : 4,
+        });
+        svg.appendChild(rect);
+        const label = createSvgElement('text', { x: bounds.x_min + 16, y: y + 34, fill: '#0f172a', 'font-size': 30, 'font-weight': 700 });
+        label.textContent = areaCode;
+        svg.appendChild(label);
+      }
+
+      function drawSegments(source, stroke, widthPx) {
+        Object.values(source).forEach(segments => segments.forEach(seg => {
+          const line = createSvgElement('line', { x1: seg[0][0], y1: mapY(b, seg[0][1]), x2: seg[1][0], y2: mapY(b, seg[1][1]), stroke, 'stroke-width': widthPx, 'stroke-linecap': 'round' });
+          svg.appendChild(line);
+        }));
+      }
+      drawSegments(DATA.ROOM_EDGES, '#334155', 8);
+      drawSegments(DATA.INTERNAL_WALL_EDGES, '#475569', 5);
+      drawSegments(DATA.DOOR_EDGES, '#dc2626', 10);
+
+      Object.entries(profile.areas || {}).forEach(([areaCode, areaCfg]) => {
+        Object.entries(areaCfg.blocks || {}).forEach(([blockCode, blockCfg]) => {
+          const bounds = blockCfg.bounds_override;
+          if (!bounds) return;
+          const isSelected = state.activeArea === areaCode && state.activeBlock === blockCode;
+          const rect = createSvgElement('rect', {
+            x: safeNumber(bounds.x_min, 0),
+            y: mapY(b, safeNumber(bounds.y_max, 0)),
+            width: safeNumber(bounds.x_max, 0) - safeNumber(bounds.x_min, 0),
+            height: safeNumber(bounds.y_max, 0) - safeNumber(bounds.y_min, 0),
+            rx: 10,
+            fill: isSelected ? '#bae6fd' : '#99f6e4',
+            'fill-opacity': isSelected ? 0.32 : 0.18,
+            stroke: isSelected ? '#0ea5e9' : '#0f766e',
+            'stroke-width': isSelected ? 5 : 3,
+            'stroke-dasharray': '16 10',
+          });
+          svg.appendChild(rect);
+          const label = createSvgElement('text', { x: safeNumber(bounds.x_min, 0) + 12, y: mapY(b, safeNumber(bounds.y_max, 0)) + 24, fill: isSelected ? '#075985' : '#134e4a', 'font-size': 24, 'font-weight': 700 });
+          label.textContent = blockCode;
+          svg.appendChild(label);
+        });
+      });
+
+      const showLabels = Boolean(profile.global?.show_labels ?? true);
+      (state.layoutPayload?.slots || []).forEach(slot => {
+        const isSelected = slot.area_code === state.activeArea && slot.block_code === state.activeBlock;
+        const fill = !slot.is_valid ? '#fecaca' : isSelected ? '#93c5fd' : '#bfdbfe';
+        const border = !slot.is_valid ? '#b91c1c' : isSelected ? '#1d4ed8' : '#2563eb';
+        const rect = createSvgElement('rect', {
+          x: slot.x,
+          y: mapY(b, slot.y + slot.h),
+          width: slot.w,
+          height: slot.h,
+          fill,
+          stroke: border,
+          'stroke-width': 3,
+        });
+        svg.appendChild(rect);
+        if (showLabels && slot.w >= 10 && slot.h >= 8) {
+          const label = createSvgElement('text', {
+            x: slot.x + slot.w / 2,
+            y: mapY(b, slot.y + slot.h / 2) + 7,
+            fill: '#0f172a',
+            'font-size': Math.max(18, Math.min(34, Math.min(slot.w * 0.33, slot.h * 0.55))),
+            'font-weight': 700,
+            'text-anchor': 'middle',
+          });
+          label.textContent = slot.slot_id;
+          svg.appendChild(label);
+        }
+      });
+    }
+
+    function recomputeAndRender() {
+      const profile = currentProfile();
+      if (!profile) return;
+      state.layoutPayload = generateLayout(profile);
+      renderProfiles();
+      renderTree();
+      renderSummary();
+      renderForm();
+      renderScene();
+    }
+
+    function selectProfile(name) {
+      if (!state.profiles[name]) return;
+      state.currentProfileName = name;
+      const profile = currentProfile();
+      const currentStillExists = profile.areas?.[state.activeArea]?.blocks?.[state.activeBlock];
+      if (!currentStillExists) {
+        let picked = null;
+        for (const [areaCode, areaCfg] of Object.entries(profile.areas || {})) {
+          const blockNames = Object.keys(areaCfg.blocks || {});
+          if (blockNames.length) { picked = [areaCode, blockNames[0]]; break; }
+        }
+        state.activeArea = picked?.[0] || null;
+        state.activeBlock = picked?.[1] || null;
+      }
+      setDirty(false);
+      recomputeAndRender();
+    }
+
+    function selectBlock(areaCode, blockCode) {
+      state.activeArea = areaCode;
+      state.activeBlock = blockCode;
+      renderTree();
+      renderForm();
+      renderScene();
+    }
+
+    function patchGlobalFromForm() {
+      const profile = currentProfile();
+      if (!profile) return;
+      profile.global.base_pallet_width_cm = Math.trunc(safeNumber(el.baseW.value, 100));
+      profile.global.base_pallet_height_cm = Math.trunc(safeNumber(el.baseH.value, 120));
+      profile.global.show_labels = Boolean(el.showLabels.checked);
+      setDirty(true);
+      recomputeAndRender();
+    }
+
+    function activeBlockCfg() {
+      return currentProfile()?.areas?.[state.activeArea]?.blocks?.[state.activeBlock] || null;
+    }
+
+    function patchBlockFromForm() {
+      const blockCfg = activeBlockCfg();
+      if (!blockCfg) return;
+      blockCfg.enabled = Boolean(el.enabled.checked);
+      blockCfg.generator_mode = el.generatorMode.value;
+      blockCfg.orientation = el.orientation.value;
+      blockCfg.rows = Math.trunc(safeNumber(el.rows.value, 0));
+      blockCfg.cols = Math.trunc(safeNumber(el.cols.value, 0));
+      blockCfg.count = Math.trunc(safeNumber(el.count.value, 0));
+      blockCfg.reference_x = Math.trunc(safeNumber(el.referenceX.value, 0));
+      blockCfg.reference_y = Math.trunc(safeNumber(el.referenceY.value, 0));
+      blockCfg.offset_left = Math.trunc(safeNumber(el.offsetLeft.value, 0));
+      blockCfg.offset_right = Math.trunc(safeNumber(el.offsetRight.value, 0));
+      blockCfg.offset_top = Math.trunc(safeNumber(el.offsetTop.value, 0));
+      blockCfg.offset_bottom = Math.trunc(safeNumber(el.offsetBottom.value, 0));
+      blockCfg.gap_x = Math.trunc(safeNumber(el.gapX.value, 0));
+      blockCfg.gap_y = Math.trunc(safeNumber(el.gapY.value, 0));
+      setDirty(true);
+      recomputeAndRender();
+    }
+
+    function createNewProfile() {
+      const base = currentProfile() ? deepClone(currentProfile()) : deepClone(DATA.DEFAULT_PROFILES[0]);
+      const name = prompt('Yeni profil adı:', 'yeni_profil');
+      if (!name || !name.trim()) return;
+      const finalName = name.trim();
+      base.meta = base.meta || {};
+      base.meta.profile_name = finalName;
+      state.profiles[finalName] = base;
+      selectProfile(finalName);
+      setDirty(true);
+    }
+
+    function duplicateProfile() {
+      const profile = currentProfile();
+      if (!profile) return;
+      const suggested = `${profile.meta?.profile_name || state.currentProfileName}_copy`;
+      const name = prompt('Kopya profil adı:', suggested);
+      if (!name || !name.trim()) return;
+      const finalName = name.trim();
+      const copy = deepClone(profile);
+      copy.meta = copy.meta || {};
+      copy.meta.profile_name = finalName;
+      state.profiles[finalName] = copy;
+      selectProfile(finalName);
+      setDirty(true);
+    }
+
+    function deleteCurrentProfile() {
+      const name = state.currentProfileName;
+      if (!name) return;
+      if (!confirm(`'${name}' profilini silmek istiyor musun?`)) return;
+      delete state.profiles[name];
+      if (!Object.keys(state.profiles).length) {
+        state.profiles = makeProfileMap(DATA.DEFAULT_PROFILES);
+      }
+      state.currentProfileName = Object.keys(state.profiles).sort((a,b) => a.localeCompare(b, 'tr'))[0] || null;
+      setDirty(true);
+      selectProfile(state.currentProfileName);
+    }
+
+    function saveCurrentProfile() {
+      const profile = currentProfile();
+      if (!profile) return;
+      const name = String(profile.meta?.profile_name || state.currentProfileName || 'profil');
+      state.profiles[name] = deepClone(profile);
+      if (state.currentProfileName !== name) {
+        delete state.profiles[state.currentProfileName];
+        state.currentProfileName = name;
+      }
+      persistProfiles();
+      setDirty(false);
+      recomputeAndRender();
+    }
+
+    function saveAsProfile() {
+      const profile = currentProfile();
+      if (!profile) return;
+      const name = prompt('Yeni profil adı:', `${profile.meta?.profile_name || state.currentProfileName}_v2`);
+      if (!name || !name.trim()) return;
+      const finalName = name.trim();
+      const copy = deepClone(profile);
+      copy.meta = copy.meta || {};
+      copy.meta.profile_name = finalName;
+      state.profiles[finalName] = copy;
+      state.currentProfileName = finalName;
+      persistProfiles();
+      setDirty(false);
+      recomputeAndRender();
+    }
+
+    function refreshProfiles() {
+      state.profiles = loadStoredProfiles();
+      const names = Object.keys(state.profiles).sort((a,b) => a.localeCompare(b, 'tr'));
+      if (!names.length) state.profiles = makeProfileMap(DATA.DEFAULT_PROFILES);
+      state.currentProfileName = names[0] || Object.keys(state.profiles)[0];
+      setDirty(false);
+      recomputeAndRender();
+    }
+
+    function exportJson() {
+      const profile = currentProfile();
+      if (!profile) return;
+      const blob = new Blob([JSON.stringify(profile, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${slugify(profile.meta?.profile_name || 'profil')}.json`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    }
+
+    function importJson(file) {
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(String(reader.result || '{}'));
+          const name = String(parsed?.meta?.profile_name || 'imported_profile');
+          if (!parsed || typeof parsed !== 'object') throw new Error('Geçersiz JSON');
+          state.profiles[name] = parsed;
+          persistProfiles();
+          selectProfile(name);
+        } catch (err) {
+          alert(`İçe alma başarısız: ${err.message}`);
+        }
+      };
+      reader.readAsText(file, 'utf-8');
+    }
+
+
+    function escapeHtml(value) {
+      return String(value ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function printBoundsForAreas(areaCodes, padding = 90) {
+      const xs = [], ys = [];
+      areaCodes.forEach(areaCode => {
+        const bounds = DATA.AREA_BOUNDS[areaCode];
+        if (!bounds) return;
+        xs.push(bounds.x_min, bounds.x_max);
+        ys.push(bounds.y_min, bounds.y_max);
+      });
+      const profile = currentProfile();
+      areaCodes.forEach(areaCode => {
+        const areaCfg = profile?.areas?.[areaCode];
+        Object.values(areaCfg?.blocks || {}).forEach(blockCfg => {
+          const override = blockCfg.bounds_override;
+          if (!override) return;
+          xs.push(safeNumber(override.x_min, 0), safeNumber(override.x_max, 0));
+          ys.push(safeNumber(override.y_min, 0), safeNumber(override.y_max, 0));
+        });
+      });
+      if (!xs.length || !ys.length) return { minX: 0, minY: 0, maxX: 100, maxY: 100 };
+      return {
+        minX: Math.min(...xs) - padding,
+        minY: Math.min(...ys) - padding,
+        maxX: Math.max(...xs) + padding,
+        maxY: Math.max(...ys) + padding,
+      };
+    }
+
+    function segmentTouchesBounds(seg, bounds) {
+      const minX = Math.min(seg[0][0], seg[1][0]);
+      const maxX = Math.max(seg[0][0], seg[1][0]);
+      const minY = Math.min(seg[0][1], seg[1][1]);
+      const maxY = Math.max(seg[0][1], seg[1][1]);
+      return maxX >= bounds.minX && minX <= bounds.maxX && maxY >= bounds.minY && minY <= bounds.maxY;
+    }
+
+    function renderPrintSvg(areaCodes, title) {
+      const profile = currentProfile();
+      const bounds = printBoundsForAreas(areaCodes, 90);
+      const width = bounds.maxX - bounds.minX;
+      const height = bounds.maxY - bounds.minY;
+      const svg = createSvgElement('svg', {
+        xmlns: 'http://www.w3.org/2000/svg',
+        viewBox: `${bounds.minX} ${bounds.minY} ${width} ${height}`,
+        preserveAspectRatio: 'xMidYMid meet',
+        'aria-label': `${title} boş depo kroki çıktısı`,
+      });
+      svg.appendChild(createSvgElement('rect', { x: bounds.minX, y: bounds.minY, width, height, fill: '#ffffff' }));
+
+      areaCodes.forEach(areaCode => {
+        const areaBounds = DATA.AREA_BOUNDS[areaCode];
+        if (!areaBounds) return;
+        const rect = createSvgElement('rect', {
+          x: areaBounds.x_min,
+          y: mapY(bounds, areaBounds.y_max),
+          width: areaBounds.x_max - areaBounds.x_min,
+          height: areaBounds.y_max - areaBounds.y_min,
+          rx: 10,
+          fill: DATA.AREA_FILL_COLORS[areaCode] || '#f8fafc',
+          'fill-opacity': 0.30,
+          stroke: '#64748b',
+          'stroke-width': 4,
+        });
+        svg.appendChild(rect);
+        const label = createSvgElement('text', {
+          x: areaBounds.x_min + 18,
+          y: mapY(bounds, areaBounds.y_max) + 38,
+          fill: '#0f172a',
+          'font-size': 34,
+          'font-weight': 800,
+        });
+        label.textContent = areaCode;
+        svg.appendChild(label);
+      });
+
+      function drawPrintSegments(source, stroke, strokeWidth, dash = null) {
+        Object.values(source).forEach(segments => segments.forEach(seg => {
+          if (!segmentTouchesBounds(seg, bounds)) return;
+          const attrs = {
+            x1: seg[0][0],
+            y1: mapY(bounds, seg[0][1]),
+            x2: seg[1][0],
+            y2: mapY(bounds, seg[1][1]),
+            stroke,
+            'stroke-width': strokeWidth,
+            'stroke-linecap': 'round',
+          };
+          if (dash) attrs['stroke-dasharray'] = dash;
+          svg.appendChild(createSvgElement('line', attrs));
+        }));
+      }
+      drawPrintSegments(DATA.ROOM_EDGES, '#111827', 7);
+      drawPrintSegments(DATA.INTERNAL_WALL_EDGES, '#475569', 5);
+      drawPrintSegments(DATA.DOOR_EDGES, '#dc2626', 9);
+
+      areaCodes.forEach(areaCode => {
+        const areaCfg = profile?.areas?.[areaCode];
+        Object.entries(areaCfg?.blocks || {}).forEach(([blockCode, blockCfg]) => {
+          const override = blockCfg.bounds_override;
+          if (!override) return;
+          const rect = createSvgElement('rect', {
+            x: safeNumber(override.x_min, 0),
+            y: mapY(bounds, safeNumber(override.y_max, 0)),
+            width: safeNumber(override.x_max, 0) - safeNumber(override.x_min, 0),
+            height: safeNumber(override.y_max, 0) - safeNumber(override.y_min, 0),
+            rx: 8,
+            fill: '#f0fdfa',
+            'fill-opacity': 0.22,
+            stroke: '#0f766e',
+            'stroke-width': 3,
+            'stroke-dasharray': '14 10',
+          });
+          svg.appendChild(rect);
+        });
+      });
+
+      (state.layoutPayload?.slots || [])
+        .filter(slot => areaCodes.includes(slot.area_code))
+        .forEach(slot => {
+          const rect = createSvgElement('rect', {
+            x: slot.x,
+            y: mapY(bounds, slot.y + slot.h),
+            width: slot.w,
+            height: slot.h,
+            fill: '#ffffff',
+            stroke: slot.is_valid ? '#1e3a8a' : '#b91c1c',
+            'stroke-width': slot.is_valid ? 3 : 5,
+          });
+          svg.appendChild(rect);
+        });
+
+      return svg.outerHTML;
+    }
+
+    function buildPrintPagesHtml() {
+      const profile = currentProfile();
+      const palletW = safeNumber(profile?.global?.base_pallet_width_cm, 0);
+      const palletH = safeNumber(profile?.global?.base_pallet_height_cm, 0);
+      const printGroups = [
+        { title: 'DEPO3', areas: ['DEPO3'], orientation: 'portrait' },
+        { title: 'DEPO2', areas: ['DEPO2'], orientation: 'landscape' },
+        { title: 'DEPO1 + DEPO1_BLOKE + PALET_BEKLEME', areas: ['DEPO1', 'DEPO1_BLOKE', 'PALET_BEKLEME'], orientation: 'landscape' },
+        { title: 'MINUS18_DEPO', areas: ['MINUS18_DEPO'], orientation: 'portrait' },
+        { title: 'DEPO4 + DEPO4_BLOKE', areas: ['DEPO4', 'DEPO4_BLOKE'], orientation: 'portrait' },
+      ];
+      const css = `
+        @page printPortrait { size: A4 portrait; margin: 0; }
+        @page printLandscape { size: A4 landscape; margin: 0; }
+        * { box-sizing: border-box; }
+        body { margin: 0; background: #e5e7eb; color: #0f172a; font-family: Inter, Arial, sans-serif; }
+        .screen-note { max-width: 980px; margin: 16px auto; padding: 10px 14px; background: #ffffff; border: 1px solid #cbd5e1; border-radius: 12px; font-size: 13px; }
+        .sheet { background: #ffffff; margin: 14px auto; padding: 8mm; display: flex; flex-direction: column; break-after: page; page-break-after: always; box-shadow: 0 8px 30px rgba(15,23,42,0.14); }
+        .sheet:last-child { break-after: auto; page-break-after: auto; }
+        .sheet.portrait { page: printPortrait; width: 210mm; height: 297mm; }
+        .sheet.landscape { page: printLandscape; width: 297mm; height: 210mm; }
+        .header { flex: 0 0 auto; display: flex; justify-content: space-between; gap: 8mm; align-items: flex-start; border-bottom: 0.45mm solid #0f172a; padding-bottom: 3mm; margin-bottom: 4mm; }
+        h1 { margin: 0; font-size: 18pt; letter-spacing: 0.02em; }
+        .meta { margin-top: 1.5mm; font-size: 9pt; color: #475569; font-weight: 700; }
+        .badge { white-space: nowrap; border: 0.35mm solid #94a3b8; border-radius: 3mm; padding: 2mm 3mm; font-size: 9pt; font-weight: 800; color: #334155; }
+        .drawing { flex: 1 1 auto; min-height: 0; border: 0.35mm solid #cbd5e1; border-radius: 2mm; padding: 2mm; }
+        svg { width: 100%; height: 100%; display: block; }
+        .footer { flex: 0 0 auto; display: flex; justify-content: space-between; gap: 8mm; margin-top: 3mm; font-size: 8.5pt; color: #475569; font-weight: 700; }
+        @media print {
+          body { background: #ffffff; }
+          .screen-note { display: none; }
+          .sheet { margin: 0; box-shadow: none; border: 0; }
+          .sheet.portrait { width: 210mm; height: 297mm; }
+          .sheet.landscape { width: 297mm; height: 210mm; }
+          .drawing { border-color: #94a3b8; }
+        }
+      `;
+      const pages = printGroups.map(group => {
+        const slotCount = (state.layoutPayload?.slots || []).filter(slot => group.areas.includes(slot.area_code)).length;
+        const orientationText = group.orientation === 'landscape' ? 'A4 Yatay' : 'A4 Dikey';
+        return `
+          <section class="sheet ${group.orientation}">
+            <div class="header">
+              <div>
+                <h1>${escapeHtml(group.title)}</h1>
+                <div class="meta">Profil: ${escapeHtml(profile?.meta?.profile_name || '-')} · Palet: ${palletW}×${palletH} cm · Boş slot planı</div>
+              </div>
+              <div class="badge">${orientationText}</div>
+            </div>
+            <div class="drawing">${renderPrintSvg(group.areas, group.title)}</div>
+            <div class="footer">
+              <span>Slot adedi: ${slotCount}</span>
+              <span>Kapılar kırmızı, duvarlar siyah, boş palet yerleri etiketsiz mavi çerçeve.</span>
+            </div>
+          </section>
+        `;
+      }).join('\n');
+      return `<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Boş A4 Depo Kroki Çıktısı</title>
+  <style>${css}</style>
+</head>
+<body>
+  <div class="screen-note">Bu pencere baskı için hazırlandı. Tarayıcı yazdırma ekranında "Arka plan grafikleri" açıksa renkli, kapalıysa çizgisel olarak da okunur. DEPO2 ve DEPO1+DEPO1_BLOKE+PALET_BEKLEME sayfaları yatay, diğerleri dikey A4 hazırlanmıştır. Palet içi adres yazıları yazdırılmaz.</div>
+  ${pages}
+  <script>
+    window.addEventListener('load', () => {
+      setTimeout(() => { window.focus(); window.print(); }, 250);
+    });
+  <\/script>
+</body>
+</html>`;
+    }
+
+    function printEmptyA4Pages() {
+      const profile = currentProfile();
+      if (!profile) return;
+      state.layoutPayload = generateLayout(profile);
+      const printWindow = window.open('', '_blank', 'width=1200,height=900');
+      if (!printWindow) {
+        alert('Yazdırma penceresi açılamadı. Tarayıcı popup engelini kapatıp tekrar deneyin.');
+        return;
+      }
+      printWindow.document.open();
+      printWindow.document.write(buildPrintPagesHtml());
+      printWindow.document.close();
+    }
+
+    function bindEvents() {
+      Object.entries(DATA.GENERATOR_MODES).forEach(([key, label]) => {
+        const opt = document.createElement('option');
+        opt.value = key; opt.textContent = label; el.generatorMode.appendChild(opt);
+      });
+
+      [el.baseW, el.baseH].forEach(node => node.addEventListener('input', patchGlobalFromForm));
+      el.showLabels.addEventListener('change', patchGlobalFromForm);
+      [el.enabled].forEach(node => node.addEventListener('change', patchBlockFromForm));
+      [el.generatorMode, el.orientation].forEach(node => node.addEventListener('change', patchBlockFromForm));
+      [el.rows, el.cols, el.count, el.referenceX, el.referenceY, el.offsetLeft, el.offsetRight, el.offsetTop, el.offsetBottom, el.gapX, el.gapY].forEach(node => node.addEventListener('input', patchBlockFromForm));
+
+      el.newProfileBtn.addEventListener('click', createNewProfile);
+      el.duplicateProfileBtn.addEventListener('click', duplicateProfile);
+      el.deleteProfileBtn.addEventListener('click', deleteCurrentProfile);
+      el.saveBtn.addEventListener('click', saveCurrentProfile);
+      el.saveAsBtn.addEventListener('click', saveAsProfile);
+      el.refreshBtn.addEventListener('click', refreshProfiles);
+      el.exportJsonBtn.addEventListener('click', exportJson);
+      el.importJsonBtn.addEventListener('click', () => el.importJsonInput.click());
+      el.printEmptyA4Btn.addEventListener('click', printEmptyA4Pages);
+      el.importJsonInput.addEventListener('change', (ev) => {
+        const file = ev.target.files?.[0];
+        if (file) importJson(file);
+        ev.target.value = '';
+      });
+      window.addEventListener('beforeunload', (ev) => {
+        if (state.dirty) { ev.preventDefault(); ev.returnValue = ''; }
+      });
+    }
+
+    function init() {
+      state.sceneBounds = computeSceneBounds();
+      state.profiles = loadStoredProfiles();
+      const names = Object.keys(state.profiles).sort((a,b) => a.localeCompare(b, 'tr'));
+      state.currentProfileName = names[0] || null;
+      bindEvents();
+      if (state.currentProfileName) selectProfile(state.currentProfileName);
+    }
+
+    init();
+  </script>
+</body>
+</html>
